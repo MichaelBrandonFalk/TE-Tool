@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "appId": "te-tool",
+  "name": "TE Tool",
+  "downloads": [
+    {
+      "version": "11.13.0",
+      "os": "macos",
+      "arch": "arm64",
+      "format": "zip",
+      "url": "https://github.com/MichaelBrandonFalk/TE-Tool/releases/download/v11.13.0/TE-Tool-Version-11.13.0-macOS-Apple-Silicon.zip",
+      "sha256": "467a70428683f02a5b29331478bfd1f08d8512edf9e6cbcc5fcfadf2371171bf"
+    },
+    {
+      "version": "11.13.0",
+      "os": "windows",
+      "arch": "x64",
+      "format": "exe",
+      "url": "https://github.com/MichaelBrandonFalk/TE-Tool/releases/download/v11.13.0/TE-Tool-Version-11.13.0-Windows-x64-Setup.exe",
+      "sha256": "0288f0e5c8ffbbeda7bedd2465c24831a346a7d44a131231868b89803930b009"
+    },
+    {
+      "version": "11.13.0",
+      "os": "linux",
+      "arch": "x64",
+      "format": "deb",
+      "url": "https://github.com/MichaelBrandonFalk/TE-Tool/releases/download/v11.13.0/TE-Tool-Version-11.13.0-Linux-Mint-amd64.deb",
+      "sha256": "55473284c9cca591248d165e69d859d037a982b411fffd085be61aaa7c8dab02"
+    }
+  ]
+}
