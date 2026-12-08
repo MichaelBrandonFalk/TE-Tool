@@ -6,7 +6,6 @@ on:
       version:
         description: Release version without the v prefix
         required: true
-        default: "11.12"
       build_run_id:
         description: Successful cross-platform build run ID
         required: true
@@ -19,6 +18,25 @@ jobs:
   publish:
     runs-on: ubuntu-22.04
     steps:
+      - uses: actions/checkout@v4
+
+      - name: Check release version and build provenance
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ inputs.version }}
+          BUILD_RUN_ID: ${{ inputs.build_run_id }}
+        run: |
+          test "$VERSION" = "$(cat VERSION)"
+          test "$VERSION" != "0.0.0"
+          [[ "$VERSION" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
+          [[ "$BUILD_RUN_ID" =~ ^[0-9]+$ ]]
+          commit=$(gh api "repos/$GITHUB_REPOSITORY/commits/v$VERSION" --jq .sha)
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$BUILD_RUN_ID" |
+            jq -e --arg commit "$commit" '
+              .conclusion == "success" and .head_sha == $commit and
+              .path == ".github/workflows/build-cross-platform.yml"'
+          test "$(gh release view "v$VERSION" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)" = true
+
       - name: Download validated build artifacts
         uses: actions/download-artifact@v4
         with:
@@ -29,16 +47,19 @@ jobs:
           merge-multiple: true
 
       - name: Verify expected packages
+        env:
+          VERSION: ${{ inputs.version }}
         run: |
-          test -f "release-assets/TE-Tool-Version-${{ inputs.version }}-Windows-x64-Setup.exe"
-          test -f "release-assets/TE-Tool-Version-${{ inputs.version }}-Linux-Mint-amd64.deb"
+          test -f "release-assets/TE-Tool-Version-$VERSION-Windows-x64-Setup.exe"
+          test -f "release-assets/TE-Tool-Version-$VERSION-Linux-Mint-amd64.deb"
           sha256sum release-assets/*
 
-      - name: Attach packages to immutable release
+      - name: Attach packages to draft release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ inputs.version }}
         run: |
-          gh release upload "v${{ inputs.version }}" \
-            "release-assets/TE-Tool-Version-${{ inputs.version }}-Windows-x64-Setup.exe" \
-            "release-assets/TE-Tool-Version-${{ inputs.version }}-Linux-Mint-amd64.deb" \
-            --repo "${{ github.repository }}"
+          gh release upload "v$VERSION" \
+            "release-assets/TE-Tool-Version-$VERSION-Windows-x64-Setup.exe" \
+            "release-assets/TE-Tool-Version-$VERSION-Linux-Mint-amd64.deb" \
+            --repo "$GITHUB_REPOSITORY"

@@ -18,8 +18,8 @@ jobs:
       VERSION: ${{ inputs.version }}
       PORTABLE_GIT_URL: https://github.com/git-for-windows/git/releases/download/v2.56.0.windows.2/PortableGit-2.56.0.2-64-bit.7z.exe
       PORTABLE_GIT_SHA256: 075e158ef8e1f0ab80b347e245405d3eca735c2dc88fd8e032e137d0ca61f61b
-      FFMPEG_URL: https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-10-15-13-03/ffmpeg-n8.1.3-18-g46d899d7a0-win64-lgpl-shared-8.1.zip
-      FFMPEG_SHA256: 4acd82323c2cad9c7ffea5b8e335ebcda39beae83a3138d729545e5a7666a3fd
+      FFMPEG_URL: https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/autobuild-2026-12-08-12-40/ffmpeg-n8.1.4-6-gb017be31ff-win64-lgpl-shared-8.1.zip
+      FFMPEG_SHA256: 9ad71ca0c687150d5fd831acd5a775722d8824f531fbdb84e2bea47bf06fbb33
       EXIFTOOL_URL: https://sourceforge.net/projects/exiftool/files/exiftool-13.59_64.zip/download
       EXIFTOOL_SHA256: 44b512b25af500724ba579d0a53c8fc5851628b692dd5e5d94ae4a15c2cba9ec
       JQ_URL: https://github.com/jqlang/jq/releases/download/jq-1.8.1/jq-windows-amd64.exe
@@ -46,7 +46,8 @@ jobs:
           New-Item "$env:RUNNER_TEMP\te-deps" -ItemType Directory -Force | Out-Null
 
           function Get-VerifiedFile([string]$Url, [string]$Output, [string]$ExpectedHash) {
-            curl.exe --fail --location --silent --show-error $Url --output $Output
+            curl.exe --fail --location --silent --show-error --retry 2 $Url --output $Output
+            if ($LASTEXITCODE -ne 0) { throw "Download failed: $Url" }
             $actual = (Get-FileHash $Output -Algorithm SHA256).Hash.ToLowerInvariant()
             if ($actual -ne $ExpectedHash.ToLowerInvariant()) {
               throw "Checksum mismatch for $Output. Expected $ExpectedHash, got $actual."
