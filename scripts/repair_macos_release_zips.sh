@@ -169,7 +169,7 @@ set_bundle_metadata() {
   set_plist_string "$plist" "CFBundleShortVersionString" "$RELEASE_DISPLAY_VERSION"
   set_plist_string "$plist" "CFBundleVersion" "$RELEASE_DISPLAY_VERSION"
   printf '{"appId":"te-tool","version":"%s"}\n' "$RELEASE_VERSION" \
-    > "$app_path/Contents/MacOS/app-version.json"
+    > "$app_path/Contents/Resources/app-version.json"
 }
 
 find_packaged_app() {
@@ -208,7 +208,12 @@ rename_main_executable() {
     fi
   fi
 
-  chmod 755 "$macos_dir/$APP_BUNDLE_NAME"
+  local executable="$macos_dir/$APP_BUNDLE_NAME"
+  if [[ "$(lipo -archs "$executable")" != "arm64" ]]; then
+    lipo "$executable" -thin arm64 -output "$executable.arm64"
+    mv "$executable.arm64" "$executable"
+  fi
+  chmod 755 "$executable"
 }
 
 sign_macho_resources() {

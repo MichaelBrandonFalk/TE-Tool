@@ -19,6 +19,8 @@ jobs:
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Check release version and build provenance
         env:
@@ -30,11 +32,12 @@ jobs:
           test "$VERSION" != "0.0.0"
           [[ "$VERSION" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
           [[ "$BUILD_RUN_ID" =~ ^[0-9]+$ ]]
-          commit=$(gh api "repos/$GITHUB_REPOSITORY/commits/v$VERSION" --jq .sha)
-          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$BUILD_RUN_ID" |
-            jq -e --arg commit "$commit" '
-              .conclusion == "success" and .head_sha == $commit and
-              .path == ".github/workflows/build-cross-platform.yml"'
+          build_commit=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$BUILD_RUN_ID" |
+            jq -er 'select(.conclusion == "success" and
+              .path == ".github/workflows/build-cross-platform.yml") | .head_sha')
+          git diff --exit-code "$build_commit" "v$VERSION" -- \
+            VERSION Resources cross_platform packaging tests docs/app-icon.png '*.pdf' \
+            .github/workflows/build-cross-platform.yml
           test "$(gh release view "v$VERSION" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)" = true
 
       - name: Download validated build artifacts
