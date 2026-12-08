@@ -3,10 +3,28 @@
 import os
 import sys
 from pathlib import Path
+from PyInstaller.utils.win32.versioninfo import (
+    FixedFileInfo, StringFileInfo, StringStruct, StringTable,
+    VarFileInfo, VarStruct, VSVersionInfo,
+)
 
 
 repo = Path(SPECPATH).parent
 platform_resources = Path(os.environ["TE_PLATFORM_RESOURCES"])
+version = (repo / "VERSION").read_text(encoding="utf-8").strip()
+version_tuple = (*map(int, version.split(".")), 0)
+version_info = VSVersionInfo(
+    ffi=FixedFileInfo(filevers=version_tuple, prodvers=version_tuple, fileType=1),
+    kids=[
+        StringFileInfo([StringTable("040904B0", [
+            StringStruct("FileDescription", "TE Tool"),
+            StringStruct("FileVersion", version),
+            StringStruct("ProductName", "TE Tool"),
+            StringStruct("ProductVersion", version),
+        ])]),
+        VarFileInfo([VarStruct("Translation", [1033, 1200])]),
+    ],
+)
 
 
 def tree_data(source, destination):
@@ -64,6 +82,7 @@ exe = EXE(
     codesign_identity=None,
     entitlements_file=None,
     icon=icon,
+    version=version_info,
 )
 
 coll = COLLECT(

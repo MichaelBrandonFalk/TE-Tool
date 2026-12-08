@@ -2,7 +2,7 @@
 set -euo pipefail
 
 # Usage:
-#   SOURCE_VERSION=Version-11.10 RELEASE_VERSION=11.12 scripts/repair_macos_release_zips.sh
+#   SOURCE_VERSION=Version-11.12 scripts/repair_macos_release_zips.sh
 #
 # The script intentionally expects a new RELEASE_VERSION for package changes.
 # Set ALLOW_SAME_VERSION=1 only for local diagnostics.
@@ -10,8 +10,13 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DIST_DIR="$ROOT_DIR/dist"
 WORK_DIR="$DIST_DIR/repaired-release-work"
-SOURCE_VERSION="${SOURCE_VERSION:-Version-11.10}"
-RELEASE_VERSION="${RELEASE_VERSION:-$SOURCE_VERSION}"
+SOURCE_VERSION="${SOURCE_VERSION:-Version-11.12}"
+CANONICAL_VERSION=$(<"$ROOT_DIR/VERSION")
+RELEASE_VERSION="${RELEASE_VERSION:-$CANONICAL_VERSION}"
+if [[ "$RELEASE_VERSION" != "$CANONICAL_VERSION" || ! "$RELEASE_VERSION" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ || "$RELEASE_VERSION" == "0.0.0" ]]; then
+  echo "Build version must match the canonical release version in VERSION." >&2
+  exit 1
+fi
 
 ARM64_FFMPEG_URL="https://ffmpeg.martin-riedl.de/download/macos/arm64/1789931890_9.0.2/ffmpeg.zip"
 ARM64_FFMPEG_SHA256="c8ed4c4e6978a03c485edbfe4e0a5dc2380f8a30bba5150531b31b094492d924"
@@ -20,12 +25,6 @@ ARM64_FFPROBE_SHA256="fcbe839537485eaee7a7a8bc5cbc0f90d53617e80943e8a5b2e31cb851
 ARM64_JQ_URL="https://github.com/jqlang/jq/releases/download/jq-1.8.1/jq-macos-arm64"
 ARM64_JQ_SHA256="a9fe3ea2f86dfc72f6728417521ec9067b343277152b114f4e98d8cb0e263603"
 ARM64_TOOLS_DIR="$WORK_DIR/dependencies/arm64"
-
-if [[ "${ALLOW_SAME_VERSION:-0}" != "1" && "$RELEASE_VERSION" == "$SOURCE_VERSION" ]]; then
-  echo "RELEASE_VERSION must differ from SOURCE_VERSION for a published package change." >&2
-  echo "Example: SOURCE_VERSION=Version-11.10 RELEASE_VERSION=11.12 $0" >&2
-  exit 1
-fi
 
 version_number() {
   local value="$1"
@@ -51,9 +50,14 @@ version_slug() {
 }
 
 SOURCE_DISPLAY_VERSION="${SOURCE_DISPLAY_VERSION:-$(version_number "$SOURCE_VERSION")}"
-RELEASE_DISPLAY_VERSION="${RELEASE_DISPLAY_VERSION:-$(version_number "$RELEASE_VERSION")}"
+RELEASE_DISPLAY_VERSION="$RELEASE_VERSION"
 SOURCE_ASSET_SLUG="${SOURCE_ASSET_SLUG:-$(version_slug "$SOURCE_VERSION")}"
-RELEASE_ASSET_SLUG="${RELEASE_ASSET_SLUG:-$(version_slug "$RELEASE_VERSION")}"
+RELEASE_ASSET_SLUG="$(version_slug "$RELEASE_VERSION")"
+
+if [[ "${ALLOW_SAME_VERSION:-0}" != "1" && "$RELEASE_DISPLAY_VERSION" == "$SOURCE_DISPLAY_VERSION" ]]; then
+  echo "Choose a prior release as SOURCE_VERSION." >&2
+  exit 1
+fi
 
 APPLE_ZIP="$DIST_DIR/TE-Tool-${SOURCE_ASSET_SLUG}-macOS-Apple-Silicon.zip"
 APPLE_OUTPUT_ZIP="$DIST_DIR/TE-Tool-${RELEASE_ASSET_SLUG}-macOS-Apple-Silicon.zip"
@@ -157,12 +161,15 @@ set_bundle_metadata() {
   local plist="$app_path/Contents/Info.plist"
 
   set_plist_string "$plist" "CFBundleName" "$APP_BUNDLE_NAME"
+  set_plist_string "$plist" "CFBundleIdentifier" "org.brandon.falk.TEToolVersion3"
   set_plist_string "$plist" "CFBundleDisplayName" "$APP_BUNDLE_NAME"
   set_plist_string "$plist" "CFBundleExecutable" "$APP_BUNDLE_NAME"
   set_plist_string "$plist" "CFBundleIconFile" "AppIcon"
   set_plist_string "$plist" "CFBundleIconName" "AppIcon"
   set_plist_string "$plist" "CFBundleShortVersionString" "$RELEASE_DISPLAY_VERSION"
   set_plist_string "$plist" "CFBundleVersion" "$RELEASE_DISPLAY_VERSION"
+  printf '{"appId":"te-tool","version":"%s"}\n' "$RELEASE_VERSION" \
+    > "$app_path/Contents/MacOS/app-version.json"
 }
 
 find_packaged_app() {

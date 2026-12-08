@@ -2,7 +2,12 @@
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-VERSION="${VERSION:-11.12}"
+CANONICAL_VERSION=$(<"$ROOT_DIR/VERSION")
+VERSION="${VERSION:-$CANONICAL_VERSION}"
+if [[ "$VERSION" != "$CANONICAL_VERSION" || ! "$VERSION" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ || "$VERSION" == "0.0.0" ]]; then
+  echo "Build version must match the canonical release version in VERSION." >&2
+  exit 1
+fi
 ARCH="${ARCH:-amd64}"
 DIST_DIR="$ROOT_DIR/dist"
 WORK_DIR="$DIST_DIR/linux-mint-deb-work"
@@ -37,6 +42,7 @@ Description: Technical Evaluation checks for SVOD and broadcast media
 EOF
 
 install -m 755 "$ROOT_DIR/cross_platform/te_tool_app.py" "$PACKAGE_ROOT/usr/lib/te-tool/te_tool_app.py"
+printf '{"appId":"te-tool","version":"%s"}\n' "$VERSION" > "$PACKAGE_ROOT/usr/lib/te-tool/app-version.json"
 install -m 755 "$ROOT_DIR/Resources/script" "$PACKAGE_ROOT/usr/lib/te-tool/resources/script"
 install -m 755 "$ROOT_DIR/Resources/metadata_helpers.sh" "$PACKAGE_ROOT/usr/lib/te-tool/resources/metadata_helpers.sh"
 install -m 755 "$ROOT_DIR/Resources/Cussbuster2000.py" "$PACKAGE_ROOT/usr/lib/te-tool/resources/Cussbuster2000.py"

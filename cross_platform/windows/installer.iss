@@ -1,6 +1,6 @@
 #define MyAppName "TE Tool"
 #ifndef MyAppVersion
-#define MyAppVersion "11.12"
+#error MyAppVersion must be supplied by the build script
 #endif
 #define MyAppPublisher "Great American Media"
 #define MyAppExeName "te-tool.exe"
@@ -18,6 +18,9 @@
 AppId={{E0BA829A-7E57-4E6D-8982-9378F4A5C138}
 AppName={#MyAppName}
 AppVersion={#MyAppVersion}
+AppVerName={#MyAppName} Version {#MyAppVersion}
+UninstallDisplayName={#MyAppName}
+VersionInfoProductVersion={#MyAppVersion}
 AppPublisher={#MyAppPublisher}
 DefaultDirName={autopf}\TE Tool
 DefaultGroupName=TE Tool

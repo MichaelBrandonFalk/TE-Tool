@@ -1,10 +1,15 @@
 param(
     [Parameter(Mandatory = $false)]
-    [string]$Version = "11.12"
+    [string]$Version
 )
 
 $ErrorActionPreference = "Stop"
 $Root = Split-Path -Parent $PSScriptRoot
+$CanonicalVersion = (Get-Content (Join-Path $Root "VERSION") -Raw).Trim()
+if (-not $Version) { $Version = $CanonicalVersion }
+if ($Version -ne $CanonicalVersion -or $Version -notmatch '^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$' -or $Version -eq '0.0.0') {
+    throw "Build version must match the canonical release version in VERSION."
+}
 $Dist = Join-Path $Root "dist"
 $Work = Join-Path $Dist "windows-build-work"
 $PlatformResources = Join-Path $Work "platform-resources"
@@ -132,6 +137,8 @@ if ($LASTEXITCODE -ne 0) {
 }
 
 $AppDir = Join-Path $PyInstallerDist "te-tool"
+@{appId = "te-tool"; version = $Version} | ConvertTo-Json |
+    Set-Content (Join-Path $AppDir "app-version.json") -Encoding utf8NoBOM
 Copy-Item (Join-Path $Root "TE TOOLS User Manual.pdf") $AppDir
 Copy-Item (Join-Path $Root "Installation Instructions.pdf") $AppDir
 Copy-Item (Join-Path $Root "cross_platform\README-Windows.txt") $AppDir
@@ -162,4 +169,20 @@ if (-not (Test-Path $BuiltInstaller)) {
     throw "Inno Setup did not create the expected installer."
 }
 Copy-Item $BuiltInstaller $Output -Force
+
+$InstallDir = Join-Path $Work "installed"
+$Setup = Start-Process -FilePath $Output -ArgumentList @(
+    "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CURRENTUSER", ('/DIR="{0}"' -f $InstallDir)
+) -Wait -PassThru
+if ($Setup.ExitCode -ne 0) { throw "Installer smoke test failed: $($Setup.ExitCode)" }
+$RegistryKey = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{E0BA829A-7E57-4E6D-8982-9378F4A5C138}_is1"
+$Installed = Get-ItemProperty $RegistryKey
+$InstalledExe = Get-Item (Join-Path $InstallDir "te-tool.exe")
+$InstalledMetadata = Get-Content (Join-Path $InstallDir "app-version.json") -Raw | ConvertFrom-Json
+if ($Installed.DisplayName -ne "TE Tool" -or $Installed.DisplayVersion -ne $Version -or
+    $InstalledExe.VersionInfo.ProductVersion -ne $Version -or
+    $InstalledMetadata.appId -ne "te-tool" -or $InstalledMetadata.version -ne $Version) {
+    throw "Installed Windows version metadata did not match $Version."
+}
+Write-Host "Verified installed TE Tool $Version (registry, executable and app-version.json)"
 Get-FileHash $Output -Algorithm SHA256

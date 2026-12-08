@@ -6,7 +6,6 @@ on:
       version:
         description: Release version without the v prefix
         required: true
-        default: "11.12"
 
 permissions:
   contents: read
@@ -118,7 +117,8 @@ jobs:
       - name: Install and validate Linux Mint package
         run: |
           sudo apt-get install --yes "./dist/TE-Tool-Version-$VERSION-Linux-Mint-amd64.deb"
-          te-tool --self-test
+          test "$(dpkg-query -W -f='${Package} ${Version} ${Architecture}' te-tool)" = "te-tool $VERSION amd64"
+          te-tool --self-test | grep -Fx "TE Tool Version $VERSION: resources OK"
           fixture_dir="$(mktemp -d)"
           ffmpeg -v error -f lavfi -i color=size=1920x1080:rate=24000/1001:color=black \
             -t 0.25 -c:v libx264 -metadata:s:v:0 language=eng "$fixture_dir/phase1.mov"

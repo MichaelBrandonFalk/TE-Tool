@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import queue
 import shutil
@@ -20,7 +21,13 @@ from tkinter import filedialog, messagebox, ttk
 
 
 APP_NAME = "TE Tool"
-APP_VERSION = "11.12"
+APP_DIR = Path(sys.executable if getattr(sys, "frozen", False) else __file__).resolve().parent
+VERSION_METADATA = APP_DIR / "app-version.json"
+APP_VERSION = (
+    json.loads(VERSION_METADATA.read_text(encoding="utf-8"))["version"]
+    if VERSION_METADATA.is_file()
+    else (APP_DIR.parent / "VERSION").read_text(encoding="utf-8").strip()
+)
 VIDEO_EXTENSIONS = {".mov", ".mp4", ".mxf", ".m4v"}
 
 CHECKS = (
